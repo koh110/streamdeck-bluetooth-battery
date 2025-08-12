@@ -1,0 +1,12 @@
+<svg width="144" height="144">
+  <circle
+    cx="72"
+    cy="72"
+    fill="transparent"
+    r="67"
+    stroke="gray"
+    stroke-width="10"
+    stroke-dasharray="315 420"
+    transform="rotate(135, 72, 72)"
+  ></circle>
+</svg>

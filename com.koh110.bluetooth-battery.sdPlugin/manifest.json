@@ -1,0 +1,47 @@
+{
+	"Name": "bluetooth-battery",
+	"Version": "0.1.0.0",
+	"Author": "koh110",
+	"Actions": [
+		{
+			"Name": "bluetooth",
+			"UUID": "com.koh110.bluetooth-battery.bluetooth-battery",
+			"Icon": "imgs/actions/counter/icon",
+			"Tooltip": "Displays a bluetooth device battery level.",
+			"PropertyInspectorPath": "ui/bluetooth-battery.html",
+			"Controllers": [
+				"Keypad"
+			],
+			"States": [
+				{
+					"Image": "imgs/actions/meter",
+					"TitleAlignment": "middle"
+				}
+			]
+		}
+	],
+	"Category": "bluetooth-battery",
+	"CategoryIcon": "imgs/plugin/category-icon",
+	"CodePath": "bin/plugin.js",
+	"Description": "show bluetooth device battery for windows",
+	"Icon": "imgs/plugin/marketplace",
+	"SDKVersion": 2,
+	"Software": {
+		"MinimumVersion": "6.5"
+	},
+	"OS": [
+		{
+			"Platform": "mac",
+			"MinimumVersion": "12"
+		},
+		{
+			"Platform": "windows",
+			"MinimumVersion": "10"
+		}
+	],
+	"Nodejs": {
+		"Version": "20",
+		"Debug": "enabled"
+	},
+	"UUID": "com.koh110.bluetooth-battery"
+}
