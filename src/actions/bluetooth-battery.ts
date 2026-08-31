@@ -1,65 +1,86 @@
 import streamDeck, {
 	action,
-	SingletonAction,
+	type DidReceiveSettingsEvent,
+	type JsonValue,
 	type KeyDownEvent,
 	type SendToPluginEvent,
-	type JsonValue,
+	SingletonAction,
 	type WillAppearEvent,
 } from "@elgato/streamdeck";
-import type { Settings } from "../type";
 import {
-	getBluetoothDevices,
-	getDeviceDetails,
 	getBluetoothDeviceBatteryPercentage,
+	getBluetoothDevices,
 } from "../lib/powershell";
+import type { Settings } from "../type";
 
-async function getDeviceBatteryLevel(settings: Settings): Promise<number> {
-	const deviceInstanceId = settings.deviceInstanceId;
-	if (!deviceInstanceId) {
-		return 0;
+type Action = WillAppearEvent<Settings>["action"];
+
+async function updateBattery(action: Action, settings: Settings) {
+	if (!settings.deviceContainerId) {
+		return false;
 	}
-	const deviceDetails = await getDeviceDetails(deviceInstanceId);
-	const battery = await getBluetoothDeviceBatteryPercentage(deviceDetails);
-	return battery ?? 0;
+
+	try {
+		const battery = await getBluetoothDeviceBatteryPercentage(
+			settings.deviceContainerId,
+		);
+		await action.setImage(
+			`data:image/svg+xml,${encodeURIComponent(meter(battery))}`,
+		);
+		await action.setTitle(`${battery}%`);
+		return true;
+	} catch (error) {
+		streamDeck.logger.error("Failed to read Bluetooth battery level", error);
+		await action.setImage(`data:image/svg+xml,${encodeURIComponent(meter(0))}`);
+		await action.setTitle("--");
+		return false;
+	}
 }
 
-/**
- * An example action class that displays a count that increments by one each time the button is pressed.
- */
 @action({ UUID: "com.koh110.bluetooth-battery.bluetooth-battery" })
 export class BluetoothBattery extends SingletonAction<Settings> {
 	override async onKeyDown(ev: KeyDownEvent<Settings>) {
-		if (ev.payload.settings.deviceInstanceId) {
-			const battery = await getDeviceBatteryLevel(ev.payload.settings);
-			const svg = meter(battery);
-			ev.action.setImage(`data:image/svg+xml,${encodeURIComponent(svg)}`);
-			ev.action.setTitle(`${battery}%`);
+		if (!(await updateBattery(ev.action, ev.payload.settings))) {
+			await ev.action.showAlert();
 		}
 	}
 
 	override async onWillAppear(ev: WillAppearEvent<Settings>) {
-		if (ev.payload.settings.deviceInstanceId) {
-			const battery = await getDeviceBatteryLevel(ev.payload.settings);
-			const svg = meter(battery);
-			ev.action.setImage(`data:image/svg+xml,${encodeURIComponent(svg)}`);
-			ev.action.setTitle(`${battery}%`);
-		}
+		await updateBattery(ev.action, ev.payload.settings);
+	}
+
+	override async onDidReceiveSettings(ev: DidReceiveSettingsEvent<Settings>) {
+		await updateBattery(ev.action, ev.payload.settings);
 	}
 
 	override async onSendToPlugin(ev: SendToPluginEvent<JsonValue, Settings>) {
 		if (
-			ev.payload instanceof Object &&
-			"event" in ev.payload &&
-			ev.payload.event === "getDevices"
+			!(
+				ev.payload instanceof Object &&
+				"event" in ev.payload &&
+				ev.payload.event === "getDevices"
+			)
 		) {
+			return;
+		}
+
+		try {
 			const devices = await getBluetoothDevices();
-			const items = devices.map((device) => ({
-				label: device.Name,
-				value: device.InstanceId,
-			}));
-			streamDeck.ui.current?.sendToPropertyInspector({
+			const items = devices.map((device) => {
+				return {
+					label: device.Name,
+					value: device.ContainerId,
+				};
+			});
+			await streamDeck.ui.current?.sendToPropertyInspector({
 				event: "getDevices",
 				items,
+			});
+		} catch (error) {
+			streamDeck.logger.error("Failed to list Bluetooth devices", error);
+			await streamDeck.ui.current?.sendToPropertyInspector({
+				event: "getDevices",
+				items: [],
 			});
 		}
 	}
